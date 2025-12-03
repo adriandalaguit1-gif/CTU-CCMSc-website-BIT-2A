@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>My First Interactive Website — CTC 211 Project</title>
+<style>
+  /* -------------------------
+     Reset & Base
+  --------------------------*/
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html,body { height: 100%; font-family: Inter, Arial, sans-serif; }
+  body {
+    background: black;
+    color: #fff;
+    overflow-x: hidden;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  /* -------------------------
+     Background canvas container (stars)
+  --------------------------*/
+  #skyCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -2;
+    pointer-events: none;
+  }
+
+  /* optional subtle galaxy layer for bottom area */
+  #galaxy-layer {
+    position: fixed;
+    bottom: -20%;
+    left: -10%;
+    width: 120%;
+    height: 60%;
+    background: radial-gradient(ellipse at center, rgba(80,120,200,0.06), rgba(0,0,0,0));
+    z-index: -1;
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+
+  /* -------------------------
+     Header / Navigation (upper right)
+  --------------------------*/
+  header {
+    position: fixed;
+    right: 0;
+    left: 0;
+    top: 0;
+    padding: 14px 22px;
+    z-index: 50;
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    align-items: center;
+    background: linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.06));
+    backdrop-filter: blur(6px);
+  }
+
+  nav { display:flex; gap:10px; align-items:center; }
+  nav a, nav button {
+    color: #fff;
+    background: transparent;
+    border: none;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: transform .15s ease, box-shadow .18s ease;
+  }
+
+  nav a:hover, nav button:hover { transform: translateY(-2px); box-shadow: 0 0 14px rgba(240,165,0,0.18); }
+  nav .mode { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; }
+
+  /* button glow on click (temporary effect) */
+  .click-glow {
+    box-shadow: 0 0 20px rgba(240,165,0,0.9), 0 0 40px rgba(240,165,0,0.6);
+    transform: scale(1.06);
+  }
+
+  /* -------------------------
+     Greeting box (upper-left)
+  --------------------------*/
+  .greeting {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 60;
+    background: rgba(255,255,255,0.06);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-weight: 700;
+    backdrop-filter: blur(6px);
+  }
+
+  /* -------------------------
+     Sections
+  --------------------------*/
+  main { position: relative; z-index: 10; }
+  section {
+    min-height: 100vh;
+    padding: 120px 24px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    text-align: center;
+  }
+
+  h1 { font-size: 48px; letter-spacing: -0.02em; }
+  p.lead { max-width: 900px; color: rgba(255,255,255,0.88); font-size: 18px; }
+
+  /* -------------------------
+     Home buttons
+  --------------------------*/
+  .home-cta { margin-top: 12px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .btn {
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-weight:700;
+    cursor:pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover { transform: translateY(-4px); box-shadow: 0 8px 26px rgba(240,165,0,0.12); }
+  .btn--primary { background: linear-gradient(90deg, #ffb347, #ffcc33); color: #1a1200; border: none; }
+
+  /* -------------------------
+     Features area (calculator + quiz)
+  --------------------------*/
+  .features { display:flex; gap:36px; flex-wrap:wrap; justify-content:center; margin-top:8px; }
+  .card {
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 14px;
+    width: 340px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+  }
+
+  /* Calculator */
+  .calculator { display:flex; flex-direction:column; gap:10px; align-items:center; }
+  #calc-display {
+    width: 100%;
+    height: 42px;
+    border-radius: 8px;
+    text-align: right;
+    padding: 8px 10px;
+    font-size: 20px;
+    background: rgba(0,0,0,0.2);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .calc-grid { display:grid; grid-template-columns: repeat(4,1fr); gap:8px; margin-top:6px; }
+  .calc-grid button { padding:10px; border-radius:8px; border:none; background:#222; color:#fff; font-weight:700; cursor:pointer; transition: transform .08s ease, box-shadow .12s ease; }
+  .calc-grid button:hover { transform: translateY(-3px); box-shadow:0 8px 18px rgba(240,165,0,0.08); }
+  #clear { background:#8b0000; }
+
+  /* Quiz */
+  .quiz-question { font-weight:700; margin-bottom:8px; }
+  #options button { display:block; width:100%; margin:6px 0; padding:10px; border-radius:8px; border:none; background:#222; color:#fff; cursor:pointer; text-align:left; }
+  #options button:hover { box-shadow: 0 6px 20px rgba(240,165,0,0.08); transform:translateY(-3px); }
+
+  /* -------------------------
+     About / Team section (7 portrait images 9:16 fixed)
+  --------------------------*/
+  .team-container { display:flex; flex-wrap:wrap; gap:18px; justify-content:center; align-items:center; margin-top:10px; }
+  .team-card {
+    width: 300px;             /* fixed width for 9:16 portrait */
+    height: 533px;            /* fixed height 9:16 ratio */
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+    padding: 8px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+    cursor: pointer;
+    transition: transform .16s ease, box-shadow .16s ease;
+  }
+  .team-card img {
+    width: 100%;
+    height: calc(100% - 72px);
+    object-fit: cover;
+    border-radius: 8px;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .team-card p { font-weight:700; text-align:center; margin-top:6px; }
+  .team-card:active, .team-card:focus { transform: scale(1.02); box-shadow:0 16px 36px rgba(0,0,0,0.6); }
+
+  /* overlay for zoomed team image */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 200;
+    backdrop-filter: blur(6px) brightness(.8);
+  }
+  .overlay.active { display:flex; }
+  .overlay .zoom {
+    width: 520px;
+    max-width: 92%;
+    border-radius: 14px;
+    padding: 12px;
+    background: rgba(0,0,0,0.6);
+    display:flex; flex-direction:column; gap:12px; align-items:center;
+    box-shadow:0 20px 60px rgba(0,0,0,0.6);
+  }
+  .overlay img { width:100%; border-radius:10px; object-fit:cover; }
+
+  /* glow colors will be applied to overlay ring dynamically */
+
+  /* -------------------------
+     Gallery top group (7 landscape images 16:9 fixed)
+  --------------------------*/
+  .gallery-top { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center; margin-top:12px;}
+  .gallery-top img {
+    width: 360px;    /* fixed 16:9 */
+    height: 203px;
+    object-fit: cover;
+    border-radius: 10px;
+    transition: transform .18s ease, box-shadow .18s ease;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+  }
+  .gallery-top img:hover { transform: scale(1.07); box-shadow: 0 18px 48px rgba(0,0,0,0.6); }
+
+  /* -------------------------
+     Gallery slideshow (5 big slides)
+  --------------------------*/
+  .slideshow {
+    margin-top: 22px;
+    width: 660px;      /* container slightly larger than image */
+    max-width: 96%;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:12px;
+    position:relative;
+  }
+  .slide {
+    width: 640px;      /* fixed 16:9 bigger */
+    height: 360px;
+    object-fit: cover;
+    border-radius: 12px;
+    display:none;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    transition: transform .28s ease, box-shadow .28s ease;
+  }
+  .slide.active { display:block; transform: scale(1.0); }
+  .slide:hover { transform: scale(1.02); }
+
+  /* colored glow wrappers (for the slideshow images) */
+  .glow-yellow { box-shadow: 0 0 30px rgba(255,235,59,0.18), 0 14px 40px rgba(255,235,59,0.06); }
+  .glow-blue   { box-shadow: 0 0 30px rgba(66,165,245,0.16), 0 14px 40px rgba(66,165,245,0.05); }
+  .glow-red    { box-shadow: 0 0 30px rgba(244,67,54,0.18), 0 14px 40px rgba(244,67,54,0.06); }
+  .glow-sky    { box-shadow: 0 0 30px rgba(0,191,255,0.16), 0 14px 40px rgba(0,191,255,0.05); }
+  .glow-green  { box-shadow: 0 0 30px rgba(76,175,80,0.16), 0 14px 40px rgba(76,175,80,0.05); }
+
+  /* -------------------------
+     Contact form styling
+  --------------------------*/
+  .contact-info { max-width:780px; margin-top:10px; text-align:left; }
+  #contact-form { display:flex; flex-direction:column; gap:10px; margin-top:12px; width:360px; }
+  #contact-form input, #contact-form textarea {
+    padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.2); color:#fff;
+  }
+  .error { border-color: #ff5050 !important; box-shadow: 0 8px 20px rgba(255,80,80,0.08); }
+
+  /* -------------------------
+     Footer small note
+  --------------------------*/
+  footer { padding:28px; text-align:center; color:rgba(255,255,255,0.6); font-size:13px; }
+
+  /* -------------------------
+     Responsive tweaks
+  --------------------------*/
+  @media (max-width: 900px) {
+    .features { flex-direction:column; }
+    .gallery-top img { width: 300px; height:169px; }
+    .slide { width: 92%; height: auto; aspect-ratio: 16/9; }
+    .team-card { width: 220px; height: 390px; }
+    #contact-form { width: 92%; }
+  }
+</style>
+</head>
+
+<body>
+
+  <!-- Realistic shooting stars canvas (inserted into body) -->
+  <canvas id="skyCanvas"></canvas>
+  <div id="galaxy-layer" aria-hidden="true"></div>
+
+  <!-- Greeting top-left -->
+  <div class="greeting" id="greetingBox" aria-live="polite">Hello</div>
+
+  <!-- Header/Navigation (upper-right) -->
+  <header>
+    <nav>
+      <a href="#home" class="nav-link">Home</a>
+      <a href="#about" class="nav-link">About</a>
+      <a href="#gallery" class="nav-link">Gallery</a>
+      <a href="#contact" class="nav-link">Contact</a>
+      <button id="modeBtn" class="mode" title="Toggle dark / light">Dark Mode</button>
+    </nav>
+  </header>
+
+  <!-- MAIN content -->
+  <main>
+
+    <!-- HOME -->
+    <section id="home" aria-label="Home">
+      <h1>Welcome to Our Interactive Website</h1>
+      <p class="lead">
+        A minimalist and aesthetic website project for CTC 211 - Fundamentals of Programming.
+        Explore our features, meet our team, and experience modern web design.
+      </p>
+
+      <div class="home-cta">
+        <button class="btn btn--primary" onclick="scrollTo('features')">Explore Features</button>
+        <button class="btn" onclick="scrollTo('about')">Meet Our Team</button>
+      </div>
+
+      <!-- "More" galaxy area at bottom of home -->
+      <div style="margin-top:36px; width:100%; display:flex; justify-content:center;">
+        <div style="max-width:900px; padding:24px; border-radius:12px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));">
+          <h3>CTC 211 Project</h3>
+          <p>
+            A minimalist and aesthetic website project for Fundamentals of Programming course.<br>
+            <strong>Course:</strong> CTC 211 &nbsp;|&nbsp; <strong>Instructor:</strong> Hazel G. Alit &nbsp;|&nbsp; <strong>School:</strong> CTU-CCMSC &nbsp;|&nbsp; <strong>Year:</strong> 2025
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES: Calculator + Quiz -->
+    <section id="features" aria-label="Features">
+      <h2>Explore Features</h2>
+      <div class="features">
+        <!-- Calculator card -->
+        <div class="card">
+          <h3>Mini Calculator</h3>
+          <div class="calculator">
+            <input id="calc-display" type="text" readonly placeholder="0" />
+            <div class="calc-grid" role="group" aria-label="Calculator buttons">
+              <button>7</button><button>8</button><button>9</button><button>/</button>
+              <button>4</button><button>5</button><button>6</button><button>*</button>
+              <button>1</button><button>2</button><button>3</button><button>-</button>
+              <button>0</button><button>.</button><button>=</button><button>+</button>
+              <button id="clear" style="grid-column: span 4; background:#550000;">C</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz card -->
+        <div class="card">
+          <h3>Mini Quiz</h3>
+          <div class="quiz">
+            <div id="question" class="quiz-question">Question will appear here</div>
+            <div id="options"></div>
+            <div id="score" style="margin-top:10px; font-weight:700;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT / TEAM -->
+    <section id="about" aria-label="About">
+      <h2>Meet Our Team</h2>
+      <div class="team-container">
+        <!-- Team cards: image filenames are placeholders in images/ folder -->
+        <div class="team-card" data-color="#ffd54f" data-src="images/member1.jpg"><img src="images/member1.jpg" alt="Sarah Mae Alcantara"><p>Sarah Mae Alcantara<br>Project Manager</p></div>
+        <div class="team-card" data-color="#40c4ff" data-src="images/member2.jpg"><img src="images/member2.jpg" alt="Trecia Gabucan"><p>Trecia Gabucan<br>Web Manager</p></div>
+        <div class="team-card" data-color="#ff8a80" data-src="images/member3.jpg"><img src="images/member3.jpg" alt="Adrian Dalaguit"><p>Adrian Dalaguit<br>Web Programmer</p></div>
+        <div class="team-card" data-color="#b39ddb" data-src="images/member4.jpg"><img src="images/member4.jpg" alt="Glads An Matugas"><p>Glads An Matugas<br>UI/UX Designer</p></div>
+        <div class="team-card" data-color="#a5d6a7" data-src="images/member5.jpg"><img src="images/member5.jpg" alt="Ghie Ann Ibon"><p>Ghie Ann Ibon<br>Content Writer</p></div>
+        <div class="team-card" data-color="#ffd180" data-src="images/member6.jpg"><img src="images/member6.jpg" alt="Rochen Navarro"><p>Rochen Navarro<br>Editor</p></div>
+        <div class="team-card" data-color="#90caf9" data-src="images/member7.jpg"><img src="images/member7.jpg" alt="Princess Cathy Tulisana"><p>Princess Cathy Tulisana<br>Researcher</p></div>
+      </div>
+    </section>
+
+    <!-- GALLERY -->
+    <section id="gallery" aria-label="Gallery">
+      <h2>Gallery</h2>
+
+      <!-- Top 7 landscape images 16:9 fixed -->
+      <div class="gallery-top" aria-hidden="false">
+        <img src="images/gallery1.jpg" alt="Gallery 1">
+        <img src="images/gallery2.jpg" alt="Gallery 2">
+        <img src="images/gallery3.jpg" alt="Gallery 3">
+        <img src="images/gallery4.jpg" alt="Gallery 4">
+        <img src="images/gallery5.jpg" alt="Gallery 5">
+        <img src="images/gallery6.jpg" alt="Gallery 6">
+        <img src="images/gallery7.jpg" alt="Gallery 7">
+      </div>
+
+      <!-- Slideshow (5 bigger images) -->
+      <div class="slideshow" aria-live="polite">
+        <img class="slide glow-yellow active" src="images/gallery8.jpg" alt="Slideshow 1">
+        <img class="slide glow-blue" src="images/gallery9.jpg" alt="Slideshow 2">
+        <img class="slide glow-red" src="images/gallery10.jpg" alt="Slideshow 3">
+        <img class="slide glow-sky" src="images/gallery11.jpg" alt="Slideshow 4">
+        <img class="slide glow-green" src="images/gallery12.jpg" alt="Slideshow 5">
+      </div>
+
+      <div style="max-width:980px; margin-top:18px; color:rgba(255,255,255,0.85);">
+        <p>
+          Cebu Technological University – CCMSC is a place where students grow, discover their talents, and build a strong future. Our campus offers high-quality programs such as Bachelor of Science in Agribusiness, Bachelor of Elementary Education, Bachelor of Industrial Technology major in Computer Technology, Bachelor of Technology and Livelihood Education major in Industrial Arts, and Bachelor of Science in Agriculture major in Horticulture. With dedicated teachers, hands-on learning, and a friendly community, CTU-CCMSC helps every student become skilled, confident, and career-ready.
+        </p>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section id="contact" aria-label="Contact">
+      <h2>Contact Information</h2>
+
+      <div class="contact-info">
+        <p><strong>Location:</strong> CTU-CCMSC, Cebu Technological University</p>
+        <p><strong>Email:</strong> adriandalaguit1@gmail.com</p>
+        <p><strong>Instructor:</strong> Hazel G. Alit</p>
+        <p><strong>Course:</strong> CTC 211 – Fundamentals of Programming</p>
+      </div>
+
+      <h3 style="margin-top:18px;">Send a Message</h3>
+      <form id="contact-form" novalidate>
+        <input id="cname" type="text" placeholder="Your Name" required>
+        <input id="cemail" type="email" placeholder="Your Email" required>
+        <textarea id="cmessage" rows="5" placeholder="Your Message" required></textarea>
+        <button id="sendBtn" class="btn btn--primary" type="submit">Send</button>
+      </form>
+    </section>
+
+  </main>
+
+  <footer>
+    &copy; 2025 CTC 211 — My First Interactive Website
+  </footer>
+
+  <!-- Overlay for zoomed team photo -->
+  <div class="overlay" id="overlay">
+    <div class="zoom" id="zoomBox">
+      <img id="zoomImg" src="" alt="Zoomed team photo">
+      <div id="zoomCaption" style="font-weight:700; color:#fff;"></div>
+      <button id="closeZoom" style="margin-top:8px; padding:8px 12px; border-radius:8px; border:none; cursor:pointer;">Close</button>
+    </div>
+  </div>
+
+<script>
+/* ============================================================
+   BACKGROUND: Realistic stars (twinkle) + shooting stars top→down
+   This script uses the canvas #skyCanvas
+   ============================================================ */
+(function(){
+  const canvas = document.getElementById('skyCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Tiny twinkling star particles (small dots)
+  class Dot {
+    constructor() { this.reset(); }
+    reset() {
+      this.x = Math.random() * canvas.width;
+      this.y = Math.random() * canvas.height;
+      this.r = Math.random() * 1.5 + 0.2;
+      this.alpha = Math.random() * 0.9;
+      this.fade = 0.002 + Math.random() * 0.008;
+    }
+    draw() {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,255,255,${this.alpha})`;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    update() {
+      this.alpha += this.fade;
+      if (this.alpha <= 0.05 || this.alpha >= 1) this.fade *= -1;
+      this.draw();
+    }
+  }
+
+  // Shooting stars falling top -> down
+  class ShootingStar {
+    constructor() { this.reset(); }
+    reset() {
+      this.x = Math.random() * canvas.width;
+      this.y = -Math.random() * 300 - 40;
+      this.len = 60 + Math.random() * 90;
+      this.speed = 6 + Math.random() * 12; // faster = brighter
+      this.width = 1 + Math.random() * 2;
+      this.alpha = 1;
+      this.fadeSpeed = 0.01 + Math.random() * 0.02;
+      this.startTime = Date.now();
+    }
+    draw() {
+      const endY = this.y + this.len;
+      const grad = ctx.createLinearGradient(this.x, this.y, this.x, endY);
+      // glowing head
+      const headOpacity = Math.min(1, this.alpha + (this.speed/25));
+      grad.addColorStop(0, `rgba(255,255,255,${headOpacity})`);
+      grad.addColorStop(0.6, `rgba(255,255,255,${this.alpha*0.45})`);
+      grad.addColorStop(1, `rgba(255,255,255,0)`);
+      ctx.lineWidth = this.width;
+      ctx.strokeStyle = grad;
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = 'white';
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(this.x, endY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    update() {
+      this.y += this.speed;
+      this.alpha -= this.fadeSpeed;
+      if (this.y > canvas.height + 200 || this.alpha <= 0) {
+        this.reset();
+      }
+      this.draw();
+    }
+  }
+
+  // Create particle pools
+  const dots = Array.from({length: 160}, () => new Dot());
+  const shootingStars = Array.from({length: 16}, () => new ShootingStar());
+
+  function animate() {
+    // Slight translucent fill to create trailing effect (0.18 for more trail)
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    dots.forEach(d => d.update());
+    shootingStars.forEach(s => s.update());
+    requestAnimationFrame(animate);
+  }
+  animate();
+})();
+
+/* ============================================================
+   Greeting logic (Good Morning / Good Afternoon)
+   ============================================================ */
+(function(){
+  const g = document.getElementById('greetingBox');
+  const now = new Date();
+  const h = now.getHours();
+  if (h < 12) g.textContent = 'Good Morning 🌞';
+  else if (h < 18) g.textContent = 'Good Afternoon 👋';
+  else g.textContent = 'Good Evening 🌙';
+})();
+
+/* ============================================================
+   Smooth scrolling helper
+   ============================================================ */
+function scrollTo(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ============================================================
+   Dark / Light toggle
+   - In light mode we change page background to warm sun-like gradient
+   ============================================================ */
+(function(){
+  const btn = document.getElementById('modeBtn');
+  let dark = true;
+
+  function applyLightMode() {
+    document.body.style.background = 'linear-gradient(180deg,#fff6e8,#ffe6b3)';
+    document.body.style.color = '#2b2b2b';
+    // subtle sun at top-right using galaxy layer
+    document.getElementById('galaxy-layer').style.background = 'radial-gradient(circle at 80% 20%, rgba(255,200,100,0.15), rgba(255,140,0,0.06))';
+    btn.textContent = 'Light Mode';
+  }
+  function applyDarkMode() {
+    document.body.style.background = 'black';
+    document.body.style.color = '#fff';
+    document.getElementById('galaxy-layer').style.background = 'radial-gradient(ellipse at center, rgba(80,120,200,0.06), rgba(0,0,0,0))';
+    btn.textContent = 'Dark Mode';
+  }
+
+  btn.addEventListener('click', () => {
+    dark = !dark;
+    if (!dark) applyLightMode();
+    else applyDarkMode();
+    // brief click glow:
+    btn.classList.add('click-glow');
+    setTimeout(()=> btn.classList.remove('click-glow'), 260);
+  });
+
+  // initialize dark
+  applyDarkMode();
+})();
+
+/* ============================================================
+   Calculator logic (simple)
+   ============================================================ */
+(function(){
+  const display = document.getElementById('calc-display');
+  const buttons = document.querySelectorAll('.calc-grid button');
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.textContent;
+      if (btn.id === 'clear') { display.value = ''; return; }
+      if (val === '=') {
+        try { display.value = String(eval(display.value)); }
+        catch(e) { display.value = 'Error'; }
+        return;
+      }
+      display.value = (display.value === '0' && val !== '.') ? val : (display.value || '') + val;
+    });
+  });
+})();
+
+/* ============================================================
+   Quiz logic (5 questions from your list)
+   ============================================================ */
+(function(){
+  const quizData = [
+    { q:"What does HTML stand for?", options:["Hyper Trainer Marking Language","Hyper Text Markup Language","High Transfer Markup Level","Home Tool Markup List"], ans:1 },
+    { q:"Which tag is used to insert an image in HTML?", options:["<img>","<picture>","<image>","<src>"], ans:0 },
+    { q:"CSS is used for what purpose?", options:["Structuring data","Designing and styling web pages","Running backend logic","Storing information in databases"], ans:1 },
+    { q:"Which of the following is a programming language?", options:["HTML","CSS","JavaScript","JPEG"], ans:2 },
+    { q:"What does backend mean?", options:["The design users see","The colors and fonts","The part of the website that handles data and logic","The images on the page"], ans:2 }
+  ];
+  let i = 0, score = 0;
+  const qDiv = document.getElementById('question');
+  const opts = document.getElementById('options');
+  const scoreDiv = document.getElementById('score');
+
+  function load() {
+    if (i >= quizData.length) {
+      qDiv.textContent = 'Quiz Completed!';
+      opts.innerHTML = '';
+      scoreDiv.textContent = `Score: ${score}/${quizData.length}`;
+      return;
+    }
+    qDiv.textContent = quizData[i].q;
+    opts.innerHTML = '';
+    quizData[i].options.forEach((o, idx) => {
+      const b = document.createElement('button');
+      b.textContent = o;
+      b.addEventListener('click', () => {
+        if (idx === quizData[i].ans) score++;
+        i++;
+        load();
+      });
+      opts.appendChild(b);
+    });
+  }
+  load();
+})();
+
+/* ============================================================
+   Gallery slideshow (5 slides) - auto rotate, bigger than top group
+   ============================================================ */
+(function(){
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let sidx = 0;
+  function show() {
+    slides.forEach((el, idx) => {
+      el.classList.remove('active');
+      // small opacity hint
+      el.style.opacity = 0.96;
+    });
+    const cur = slides[sidx % slides.length];
+    cur.classList.add('active');
+    sidx++;
+  }
+  show();
+  setInterval(show, 3200); // change every 3.2s
+})();
+
+/* ============================================================
+   Team image overlay + colored glow per card (click to zoom)
+   ============================================================ */
+(function(){
+  const overlay = document.getElementById('overlay');
+  const zoomImg = document.getElementById('zoomImg');
+  const zoomCaption = document.getElementById('zoomCaption');
+  const closeBtn = document.getElementById('closeZoom');
+
+  document.querySelectorAll('.team-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const src = card.getAttribute('data-src') || card.querySelector('img').src;
+      const caption = card.querySelector('p').innerHTML;
+      const ringColor = card.getAttribute('data-color') || '#ffd54f';
+
+      zoomImg.src = src;
+      zoomCaption.innerHTML = caption;
+      // apply glow ring
+      const zoomBox = document.getElementById('zoomBox');
+      zoomBox.style.boxShadow = `0 30px 60px ${hexToRgba(ringColor,0.14)}, 0 8px 18px ${hexToRgba(ringColor,0.06)}`;
+      overlay.classList.add('active');
+    });
+  });
+
+  closeBtn.addEventListener('click', ()=> overlay.classList.remove('active'));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('active'); });
+
+  function hexToRgba(hex, a=1) {
+    const c = hex.replace('#','');
+    const r = parseInt(c.substring(0,2),16);
+    const g = parseInt(c.substring(2,4),16);
+    const b = parseInt(c.substring(4,6),16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+})();
+
+/* ============================================================
+   Hover zoom for gallery-top images (already CSS), just ensure click expands small preview
+   ============================================================ */
+(function(){
+  document.querySelectorAll('.gallery-top img').forEach(img => {
+    img.addEventListener('click', () => {
+      // open overlay with larger view and neutral glow
+      const overlay = document.getElementById('overlay');
+      const zoomImg = document.getElementById('zoomImg');
+      const zoomCaption = document.getElementById('zoomCaption');
+      zoomImg.src = img.src;
+      zoomCaption.innerHTML = 'Gallery Image';
+      document.getElementById('zoomBox').style.boxShadow = '0 30px 60px rgba(255,255,255,0.06)';
+      overlay.classList.add('active');
+    });
+  });
+})();
+
+/* ============================================================
+   Contact form validation (simple)
+   ============================================================ */
+(function(){
+  const form = document.getElementById('contact-form');
+  const nameI = document.getElementById('cname');
+  const emailI = document.getElementById('cemail');
+  const msgI = document.getElementById('cmessage');
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let valid = true;
+    [nameI, emailI, msgI].forEach(inp => inp.classList.remove('error'));
+
+    if (!nameI.value.trim()) { nameI.classList.add('error'); valid=false; }
+    if (!validateEmail(emailI.value)) { emailI.classList.add('error'); valid=false; }
+    if (!msgI.value.trim()) { msgI.classList.add('error'); valid=false; }
+
+    if (!valid) {
+      alert('Please fill out the form correctly (name, valid email, message).');
+      return;
+    }
+
+    alert('Thank you — your message has been sent!');
+    form.reset();
+  });
+
+  function validateEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+})();
+
+/* ============================================================
+   Button click glow for all clickable elements
+   ============================================================ */
+(function(){
+  const clickables = document.querySelectorAll('button, a, .team-card, .gallery-top img');
+  clickables.forEach(el => {
+    el.addEventListener('click', () => {
+      el.classList.add('click-glow');
+      setTimeout(()=> el.classList.remove('click-glow'), 280);
+    });
+  });
+})();
+
+</script>
+</body>
+</html>
